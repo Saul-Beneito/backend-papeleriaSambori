@@ -1,0 +1,832 @@
+{
+	"info": {
+		"_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+		"name": "Papelería Sambori - API Tests",
+		"description": "Colección completa de pruebas para todos los endpoints de Papelería Sambori: Productos, Pedidos, Fotocopias, Libros bajo demanda, Usuarios y Cuentas de Administración.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8080",
+			"type": "string"
+		},
+		{
+			"key": "nuevo_usuario_id",
+			"value": "1",
+			"type": "string"
+		},
+		{
+			"key": "nuevo_producto_id",
+			"value": "1",
+			"type": "string"
+		},
+		{
+			"key": "nuevo_pedido_id",
+			"value": "1",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "1. Usuarios y Autenticación",
+			"item": [
+				{
+					"name": "Listar todos los usuarios",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Retorna una lista de usuarios\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.be.an(\"array\");",
+									"    pm.expect(data.length).to.be.above(0);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/usuarios",
+							"host": ["{{base_url}}"],
+							"path": ["api", "usuarios"]
+						}
+					}
+				},
+				{
+					"name": "Registrar nuevo usuario",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 201 Created\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.test(\"Usuario registrado con id y email correcto\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.have.property(\"idUsuario\");",
+									"    pm.expect(data.email).to.eql(\"test.postman@correo.com\");",
+									"    pm.expect(data.rol).to.eql(\"CLIENTE\");",
+									"    pm.collectionVariables.set(\"nuevo_usuario_id\", data.idUsuario);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nombre\": \"Usuario Postman\",\n    \"email\": \"test.postman@correo.com\",\n    \"password\": \"postman123\",\n    \"rol\": \"CLIENTE\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/usuarios",
+							"host": ["{{base_url}}"],
+							"path": ["api", "usuarios"]
+						}
+					}
+				},
+				{
+					"name": "Login correcto",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Login exitoso retorna datos del usuario\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data.email).to.eql(\"test.postman@correo.com\");",
+									"    pm.expect(data.nombre).to.eql(\"Usuario Postman\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"test.postman@correo.com\",\n    \"password\": \"postman123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/usuarios/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "usuarios", "login"]
+						}
+					}
+				},
+				{
+					"name": "Login con credenciales incorrectas",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 401 Unauthorized\", function () {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"test.postman@correo.com\",\n    \"password\": \"clave_invalida\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/usuarios/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "usuarios", "login"]
+						}
+					}
+				},
+				{
+					"name": "Obtener usuario por ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Retorna usuario correcto\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.have.property(\"idUsuario\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/usuarios/{{nuevo_usuario_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "usuarios", "{{nuevo_usuario_id}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Productos y Catálogo",
+			"item": [
+				{
+					"name": "Listar todos los productos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Listado contiene productos\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.be.an(\"array\");",
+									"    pm.expect(data.length).to.be.above(0);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/productos",
+							"host": ["{{base_url}}"],
+							"path": ["api", "productos"]
+						}
+					}
+				},
+				{
+					"name": "Filtrar productos por categoría",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Todos los productos pertenecen a Papelería\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.be.an(\"array\");",
+									"    data.forEach(function(p) {",
+									"        pm.expect(p.categoria.toLowerCase()).to.eql(\"papelería\");",
+									"    });",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/productos?categoria=Papelería",
+							"host": ["{{base_url}}"],
+							"path": ["api", "productos"],
+							"query": [
+								{
+									"key": "categoria",
+									"value": "Papelería"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Buscar libros disponibles (El principito)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Encuentra el libro solicitado\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.be.an(\"array\");",
+									"    pm.expect(data.length).to.be.above(0);",
+									"    pm.expect(data[0].nombre.toLowerCase()).to.include(\"principito\");",
+									"    pm.expect(data[0].autor).to.include(\"Saint-Exupéry\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/productos/buscar-libros?termino=principito",
+							"host": ["{{base_url}}"],
+							"path": ["api", "productos", "buscar-libros"],
+							"query": [
+								{
+									"key": "termino",
+									"value": "principito"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Listar categorías de productos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Retorna lista de categorías\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.be.an(\"array\");",
+									"    pm.expect(data).to.include.members([\"Papelería\", \"Libros\"]);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/productos/categorias",
+							"host": ["{{base_url}}"],
+							"path": ["api", "productos", "categorias"]
+						}
+					}
+				},
+				{
+					"name": "Crear nuevo producto (Inventario)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 201 Created\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.test(\"Producto creado con datos correctos\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.have.property(\"idProducto\");",
+									"    pm.expect(data.nombre).to.eql(\"Marcador Fluorescente Amarillo\");",
+									"    pm.expect(data.precio).to.eql(1.35);",
+									"    pm.expect(data.stock).to.eql(40);",
+									"    pm.collectionVariables.set(\"nuevo_producto_id\", data.idProducto);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nombre\": \"Marcador Fluorescente Amarillo\",\n    \"descripcion\": \"Subrayador punta biselada tinta al agua\",\n    \"precio\": 1.35,\n    \"stock\": 40,\n    \"categoria\": \"Material Escolar\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/productos",
+							"host": ["{{base_url}}"],
+							"path": ["api", "productos"]
+						}
+					}
+				},
+				{
+					"name": "Actualizar stock del producto",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Stock actualizado a 65\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data.stock).to.eql(65);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nuevoStock\": 65\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/productos/{{nuevo_producto_id}}/stock",
+							"host": ["{{base_url}}"],
+							"path": ["api", "productos", "{{nuevo_producto_id}}", "stock"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Pedidos, Copias y Libros",
+			"item": [
+				{
+					"name": "Listar todos los pedidos (Admin)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Retorna lista de pedidos\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.be.an(\"array\");",
+									"    pm.expect(data.length).to.be.above(0);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/pedidos",
+							"host": ["{{base_url}}"],
+							"path": ["api", "pedidos"]
+						}
+					}
+				},
+				{
+					"name": "Solicitar fotocopias (Color)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 201 Created\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.test(\"Calcula precio exacto de fotocopias\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data.tipoPedido).to.eql(\"FOTOCOPIAS\");",
+									"    pm.expect(data.estado).to.eql(\"PENDIENTE\");",
+									"    // 15 páginas * 2 copias * 0.20€ = 6.00€",
+									"    pm.expect(data.montoTotal).to.eql(6.0);",
+									"    pm.expect(data.detallesPedido).to.include(\"proyecto_final.pdf\");",
+									"    pm.collectionVariables.set(\"nuevo_pedido_id\", data.idPedido);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"idCliente\": {{nuevo_usuario_id}},\n    \"tipoFotocopia\": \"Color\",\n    \"numeroPaginas\": 15,\n    \"numeroCopias\": 2,\n    \"nombreArchivo\": \"proyecto_final.pdf\",\n    \"observaciones\": \"Grapado en esquina superior izquierda\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/pedidos/fotocopias",
+							"host": ["{{base_url}}"],
+							"path": ["api", "pedidos", "fotocopias"]
+						}
+					}
+				},
+				{
+					"name": "Pedir libro bajo demanda",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 201 Created\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.test(\"Registra encargo de libro\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data.tipoPedido).to.eql(\"LIBRO\");",
+									"    pm.expect(data.estado).to.eql(\"PENDIENTE\");",
+									"    pm.expect(data.detallesPedido).to.include(\"La sombra del viento\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"idCliente\": {{nuevo_usuario_id}},\n    \"titulo\": \"La sombra del viento\",\n    \"autor\": \"Carlos Ruiz Zafón\",\n    \"isbn\": \"978-8408043645\",\n    \"notas\": \"Avisar cuando llegue a tienda\",\n    \"precioEstimado\": 12.95\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/pedidos/libros",
+							"host": ["{{base_url}}"],
+							"path": ["api", "pedidos", "libros"]
+						}
+					}
+				},
+				{
+					"name": "Crear pedido de compra en tienda",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 201 Created\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.test(\"Calcula monto total del carrito\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data.tipoPedido).to.eql(\"COMPRA\");",
+									"    // 2 * 2.50 + 1 * 4.90 = 9.90€",
+									"    pm.expect(data.montoTotal).to.eql(9.9);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"idCliente\": {{nuevo_usuario_id}},\n    \"items\": [\n        {\n            \"idProducto\": 1,\n            \"nombre\": \"Cuaderno A4\",\n            \"cantidad\": 2,\n            \"precioUnitario\": 2.50\n        },\n        {\n            \"idProducto\": 3,\n            \"nombre\": \"Folios A4 500 uds\",\n            \"cantidad\": 1,\n            \"precioUnitario\": 4.90\n        }\n    ],\n    \"notas\": \"Recoger viernes por la tarde\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/pedidos/compra",
+							"host": ["{{base_url}}"],
+							"path": ["api", "pedidos", "compra"]
+						}
+					}
+				},
+				{
+					"name": "Ver mis pedidos (Historial de cliente)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Retorna lista de pedidos del cliente\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.be.an(\"array\");",
+									"    pm.expect(data.length).to.be.above(0);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/pedidos/cliente/{{nuevo_usuario_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "pedidos", "cliente", "{{nuevo_usuario_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Actualizar estado de pedido a LISTO (Aviso preparado)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Estado cambia a LISTO\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data.estado).to.eql(\"LISTO\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nuevoEstado\": \"LISTO\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/pedidos/{{nuevo_pedido_id}}/estado",
+							"host": ["{{base_url}}"],
+							"path": ["api", "pedidos", "{{nuevo_pedido_id}}", "estado"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Cuentas y Estadísticas Mensuales",
+			"item": [
+				{
+					"name": "Obtener resumen de cuentas mensual",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Estructura del widget Cuentas por mes\", function () {",
+									"    var data = pm.response.json();",
+									"    pm.expect(data).to.have.property(\"mes\");",
+									"    pm.expect(data).to.have.property(\"anio\");",
+									"    pm.expect(data).to.have.property(\"ventasDelMes\");",
+									"    pm.expect(data).to.have.property(\"totalPedidos\");",
+									"    pm.expect(data).to.have.property(\"ingresos\");",
+									"    pm.expect(data).to.have.property(\"gastos\");",
+									"    pm.expect(data).to.have.property(\"beneficio\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/cuentas/resumen?mes=9&anio=2026",
+							"host": ["{{base_url}}"],
+							"path": ["api", "cuentas", "resumen"],
+							"query": [
+								{
+									"key": "mes",
+									"value": "9"
+								},
+								{
+									"key": "anio",
+									"value": "2026"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Exportar informe mensual en CSV",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Content-Type es CSV\", function () {",
+									"    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/csv\");",
+									"});",
+									"pm.test(\"Contenido incluye encabezados del informe\", function () {",
+									"    var text = pm.response.text();",
+									"    pm.expect(text).to.include(\"Concepto,Valor\");",
+									"    pm.expect(text).to.include(\"Ventas del Mes\");",
+									"    pm.expect(text).to.include(\"Beneficio Neto\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/cuentas/exportar?mes=9&anio=2026",
+							"host": ["{{base_url}}"],
+							"path": ["api", "cuentas", "exportar"],
+							"query": [
+								{
+									"key": "mes",
+									"value": "9"
+								},
+								{
+									"key": "anio",
+									"value": "2026"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "5. Limpieza (Delete)",
+			"item": [
+				{
+					"name": "Eliminar pedido de prueba",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 204 No Content\", function () {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/pedidos/{{nuevo_pedido_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "pedidos", "{{nuevo_pedido_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Eliminar producto de prueba",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 204 No Content\", function () {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/productos/{{nuevo_producto_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "productos", "{{nuevo_producto_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Eliminar usuario de prueba",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code es 204 No Content\", function () {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/usuarios/{{nuevo_usuario_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "usuarios", "{{nuevo_usuario_id}}"]
+						}
+					}
+				}
+			]
+		}
+	]
+}
+
