@@ -67,10 +67,18 @@ public class UsuarioController {
             return ResponseEntity.badRequest().body("Nombre, email y contraseña son obligatorios");
         }
 
-        if (usuarioService.existePorEmail(usuario.getEmail())) {
+        String nombre = usuario.getNombre().trim();
+        String email = usuario.getEmail().trim();
+        if (usuarioService.existePorNombre(nombre)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("El nombre de usuario ya se encuentra registrado");
+        }
+        if (usuarioService.existePorEmailIgnoreCase(email)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body("El email ya se encuentra registrado");
         }
 
+        usuario.setNombre(nombre);
+        usuario.setEmail(email);
+        usuario.setRol("CLIENTE");
         Usuario guardado = usuarioService.registrarUsuario(usuario);
         return ResponseEntity.status(HttpStatus.CREATED).body(guardado);
     }
@@ -93,10 +101,18 @@ public class UsuarioController {
      * Actualizar datos de un usuario (nombre, contraseña o rol).
      */
     @PutMapping("/{id}")
-    public ResponseEntity<Usuario> actualizarUsuario(@PathVariable Long id, @RequestBody Usuario datos) {
+    public ResponseEntity<Object> actualizarUsuario(@PathVariable Long id, @RequestBody Usuario datos) {
+        if (datos.getNombre() != null && datos.getNombre().isBlank()) {
+            return ResponseEntity.badRequest().body("El nombre no puede estar vacío");
+        }
+        if (datos.getEmail() != null && datos.getEmail().isBlank()) {
+            return ResponseEntity.badRequest().body("El email no puede estar vacío");
+        }
         return usuarioService.actualizarUsuario(id, datos)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .<ResponseEntity<Object>>map(ResponseEntity::ok)
+                .orElseGet(() -> datos.getEmail() != null && usuarioService.existePorEmail(datos.getEmail())
+                        ? ResponseEntity.status(HttpStatus.CONFLICT).body("El email ya se encuentra registrado")
+                        : ResponseEntity.notFound().build());
     }
 
     /**
