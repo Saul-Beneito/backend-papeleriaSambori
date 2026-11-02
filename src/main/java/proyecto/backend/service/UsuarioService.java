@@ -2,6 +2,7 @@ package proyecto.backend.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import proyecto.backend.dto.LoginDTO;
 import proyecto.backend.model.Usuario;
 import proyecto.backend.repository.UsuarioRepository;
@@ -13,9 +14,11 @@ import java.util.Optional;
 public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UsuarioService(UsuarioRepository usuarioRepository) {
+    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
         this.usuarioRepository = usuarioRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -38,6 +41,16 @@ public class UsuarioService {
         return usuarioRepository.existsByEmail(email);
     }
 
+    @Transactional(readOnly = true)
+    public boolean existePorEmailIgnoreCase(String email) {
+        return usuarioRepository.existsByEmailIgnoreCase(email);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean existePorNombre(String nombre) {
+        return usuarioRepository.existsByNombreIgnoreCase(nombre);
+    }
+
     @Transactional
     public Usuario registrarUsuario(Usuario usuario) {
         if (usuario.getRol() == null || usuario.getRol().isBlank()) {
@@ -45,10 +58,11 @@ public class UsuarioService {
         } else {
             usuario.setRol(usuario.getRol().toUpperCase());
         }
+        usuario.setPassword(passwordEncoder.encode(usuario.getPassword()));
         return usuarioRepository.save(usuario);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Optional<Usuario> login(LoginDTO loginDTO) {
         if (loginDTO.getEmail() == null || loginDTO.getPassword() == null) {
             return Optional.empty();
@@ -56,15 +70,32 @@ public class UsuarioService {
 
         Optional<Usuario> usuarioOpt = usuarioRepository.findByEmail(loginDTO.getEmail());
         if (usuarioOpt.isEmpty()) {
+            usuarioOpt = usuarioRepository.findByNombreIgnoreCase(loginDTO.getEmail());
+        }
+        if (usuarioOpt.isEmpty()) {
             return Optional.empty();
         }
 
         Usuario usuario = usuarioOpt.get();
-        if (!usuario.getPassword().equals(loginDTO.getPassword())) {
+        if (usuario.isBloqueado()) {
+            return Optional.empty();
+        }
+        boolean validPassword = isPasswordHash(usuario.getPassword())
+                ? passwordEncoder.matches(loginDTO.getPassword(), usuario.getPassword())
+                : usuario.getPassword().equals(loginDTO.getPassword());
+        if (!validPassword) {
             return Optional.empty();
         }
 
+        if (!isPasswordHash(usuario.getPassword())) {
+            usuario.setPassword(passwordEncoder.encode(loginDTO.getPassword()));
+            usuarioRepository.save(usuario);
+        }
         return Optional.of(usuario);
+    }
+
+    private boolean isPasswordHash(String password) {
+        return password != null && password.startsWith("$2");
     }
 
     @Transactional
@@ -76,10 +107,27 @@ public class UsuarioService {
 
         Usuario usuario = existenteOpt.get();
         if (datos.getNombre() != null) usuario.setNombre(datos.getNombre());
-        if (datos.getPassword() != null && !datos.getPassword().isBlank()) usuario.setPassword(datos.getPassword());
-        if (datos.getRol() != null && !datos.getRol().isBlank()) usuario.setRol(datos.getRol().toUpperCase());
+        if (datos.getEmail() != null && !datos.getEmail().isBlank()
+                && !datos.getEmail().equalsIgnoreCase(usuario.getEmail())) {
+            Optional<Usuario> usuarioConEmail = usuarioRepository.findByEmail(datos.getEmail());
+            if (usuarioConEmail.isPresent() && !usuarioConEmail.get().getIdUsuario().equals(id)) {
+                return Optional.empty();
+            }
+            usuario.setEmail(datos.getEmail());
+        }
+        if (datos.getPassword() != null && !datos.getPassword().isBlank()) {
+            usuario.setPassword(passwordEncoder.encode(datos.getPassword()));
+        }
 
         return Optional.of(usuarioRepository.save(usuario));
+    }
+
+    @Transactional
+    public Optional<Usuario> actualizarBloqueo(Long id, boolean bloqueado) {
+        return usuarioRepository.findById(id).map(usuario -> {
+            usuario.setBloqueado(bloqueado);
+            return usuarioRepository.save(usuario);
+        });
     }
 
     @Transactional
@@ -91,4 +139,3 @@ public class UsuarioService {
         return true;
     }
 }
-

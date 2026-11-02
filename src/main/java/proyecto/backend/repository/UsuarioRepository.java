@@ -10,5 +10,8 @@ import proyecto.backend.model.Usuario;
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByEmail(String email);
+    Optional<Usuario> findByNombreIgnoreCase(String nombre);
     boolean existsByEmail(String email);
+    boolean existsByEmailIgnoreCase(String email);
+    boolean existsByNombreIgnoreCase(String nombre);
 }
