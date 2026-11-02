@@ -7,6 +7,9 @@ public class SolicitudFotocopiaDTO {
     private Integer numeroCopias;
     private String nombreArchivo;
     private String observaciones;
+    private String notas;
+    private byte[] archivoContenido;
+    private String archivoContentType;
 
     public SolicitudFotocopiaDTO() {
         this.numeroPaginas = 1;
@@ -68,5 +71,29 @@ public class SolicitudFotocopiaDTO {
 
     public void setObservaciones(String observaciones) {
         this.observaciones = observaciones;
+    }
+
+    public String getNotas() {
+        return notas;
+    }
+
+    public void setNotas(String notas) {
+        this.notas = notas;
+    }
+
+    public byte[] getArchivoContenido() {
+        return archivoContenido;
+    }
+
+    public void setArchivoContenido(byte[] archivoContenido) {
+        this.archivoContenido = archivoContenido;
+    }
+
+    public String getArchivoContentType() {
+        return archivoContentType;
+    }
+
+    public void setArchivoContentType(String archivoContentType) {
+        this.archivoContentType = archivoContentType;
     }
 }

@@ -1,5 +1,6 @@
 package proyecto.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -23,10 +24,14 @@ public class Usuario {
     private String email;
 
     @Column(name = "password", nullable = false)
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     @Column(name = "rol", nullable = false)
     private String rol; // CLIENTE, ADMIN, EMPLEADO
+
+    @Column(name = "bloqueado", nullable = false)
+    private boolean bloqueado = false;
 
     public Usuario() {
     }
@@ -84,5 +89,13 @@ public class Usuario {
 
     public void setRol(String rol) {
         this.rol = rol;
+    }
+
+    public boolean isBloqueado() {
+        return bloqueado;
+    }
+
+    public void setBloqueado(boolean bloqueado) {
+        this.bloqueado = bloqueado;
     }
 }

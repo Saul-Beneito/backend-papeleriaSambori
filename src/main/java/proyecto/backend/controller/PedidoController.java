@@ -3,6 +3,7 @@ package proyecto.backend.controller;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,11 +18,13 @@ import org.springframework.web.multipart.MultipartFile;
 import proyecto.backend.dto.ActualizarEstadoDTO;
 import proyecto.backend.dto.SolicitudCompraDTO;
 import proyecto.backend.dto.SolicitudFotocopiaDTO;
+import proyecto.backend.dto.SolicitudFotografiaDTO;
 import proyecto.backend.dto.SolicitudLibroDTO;
 import proyecto.backend.model.Pedido;
 import proyecto.backend.service.PedidoService;
 
 import java.util.List;
+import org.springframework.core.io.ByteArrayResource;
 
 @RestController
 @RequestMapping("/api/pedidos")
@@ -109,6 +112,7 @@ public class PedidoController {
             @RequestParam(value = "numeroPaginas", defaultValue = "1") Integer numeroPaginas,
             @RequestParam(value = "numeroCopias", defaultValue = "1") Integer numeroCopias,
             @RequestParam(value = "observaciones", required = false) String observaciones,
+            @RequestParam(value = "notas", required = false) String notas,
             @RequestParam("archivo") MultipartFile archivo) {
 
         SolicitudFotocopiaDTO dto = new SolicitudFotocopiaDTO();
@@ -118,8 +122,87 @@ public class PedidoController {
         dto.setNumeroCopias(numeroCopias);
         dto.setNombreArchivo(archivo != null ? archivo.getOriginalFilename() : "documento");
         dto.setObservaciones(observaciones);
+        dto.setNotas(notas);
+        try {
+            dto.setArchivoContenido(archivo != null ? archivo.getBytes() : null);
+        } catch (java.io.IOException exception) {
+            return ResponseEntity.badRequest().build();
+        }
+        dto.setArchivoContentType(archivo != null ? archivo.getContentType() : null);
 
         return solicitarFotocopias(dto);
+    }
+
+    /**
+     * Solicitar impresión de fotografías adjuntando archivo (JPG, JPEG, PNG, WEBP) mediante multipart/form-data.
+     */
+    @PostMapping(value = "/fotografias/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Pedido> solicitarFotografiasConArchivo(
+            @RequestParam("idCliente") Long idCliente,
+            @RequestParam(value = "tamano", defaultValue = "10x15") String tamano,
+            @RequestParam(value = "acabado", defaultValue = "brillo") String acabado,
+            @RequestParam(value = "numeroCopias", defaultValue = "1") Integer numeroCopias,
+            @RequestParam(value = "observaciones", required = false) String observaciones,
+            @RequestParam(value = "notas", required = false) String notas,
+            @RequestParam("archivo") MultipartFile archivo) {
+
+        SolicitudFotografiaDTO dto = new SolicitudFotografiaDTO();
+        dto.setIdCliente(idCliente);
+        dto.setTamano(tamano);
+        dto.setAcabado(acabado);
+        dto.setNumeroCopias(numeroCopias);
+        dto.setNombreArchivo(archivo != null ? archivo.getOriginalFilename() : "fotografia.jpg");
+        dto.setObservaciones(observaciones);
+        dto.setNotas(notas);
+        try {
+            dto.setArchivoContenido(archivo != null ? archivo.getBytes() : null);
+        } catch (java.io.IOException exception) {
+            return ResponseEntity.badRequest().build();
+        }
+        dto.setArchivoContentType(archivo != null ? archivo.getContentType() : null);
+
+        Pedido guardado = pedidoService.solicitarFotografias(dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(guardado);
+    }
+
+    /**
+     * Descargar el archivo adjunto de un pedido (para el panel de administración).
+     */
+    @GetMapping("/{id}/archivo")
+    public ResponseEntity<ByteArrayResource> descargarArchivo(@PathVariable Long id) {
+        Pedido pedido = pedidoService.obtenerPorId(id).orElse(null);
+        if (pedido == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        byte[] contenido = pedido.getArchivoContenido();
+        if ((contenido == null || contenido.length == 0) && pedido.getRutaArchivo() != null) {
+            try {
+                java.nio.file.Path p = java.nio.file.Paths.get(pedido.getRutaArchivo());
+                if (java.nio.file.Files.exists(p)) {
+                    contenido = java.nio.file.Files.readAllBytes(p);
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (contenido == null || contenido.length == 0) {
+            return ResponseEntity.status(HttpStatus.GONE)
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_PLAIN_VALUE)
+                    .body(new ByteArrayResource("El archivo ha sido eliminado del servidor porque el pedido ya está acabado.".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        }
+
+        String filename = "archivo-" + id;
+        if (pedido.getDetallesPedido() != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"nombreArchivo\"\\s*:\\s*\"([^\"]+)\"").matcher(pedido.getDetallesPedido());
+            if (m.find()) {
+                filename = m.group(1);
+            }
+        }
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename.replace("\"", "") + "\"")
+                .header(HttpHeaders.CONTENT_TYPE, pedido.getArchivoContentType() != null ? pedido.getArchivoContentType() : MediaType.APPLICATION_OCTET_STREAM_VALUE)
+                .body(new ByteArrayResource(contenido));
     }
 
     /**
@@ -135,15 +218,25 @@ public class PedidoController {
     }
 
     /**
-     * Actualizar estado del pedido (ej: PENDIENTE -> EN_PROCESO -> LISTO / PREPARADO -> ENTREGADO).
+     * Actualizar estado del pedido (ej: PENDIENTE -> EN_PROCESO -> LISTO / ACABADO -> ENTREGADO).
      */
     @PatchMapping("/{id}/estado")
-    public ResponseEntity<Pedido> actualizarEstado(@PathVariable Long id, @RequestBody ActualizarEstadoDTO dto) {
+    public ResponseEntity<Object> actualizarEstado(@PathVariable Long id, @RequestBody ActualizarEstadoDTO dto) {
         if (dto.getNuevoEstado() == null || dto.getNuevoEstado().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
+        if ("CANCELADO".equalsIgnoreCase(dto.getNuevoEstado())) {
+            Pedido pedido = pedidoService.obtenerPorId(id).orElse(null);
+            if (pedido == null) {
+                return ResponseEntity.notFound().build();
+            }
+            if ("LISTO".equalsIgnoreCase(pedido.getEstado()) || "ENTREGADO".equalsIgnoreCase(pedido.getEstado()) || "ACABADO".equalsIgnoreCase(pedido.getEstado())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body("El pedido ya está listo y no se puede cancelar");
+            }
+        }
         return pedidoService.actualizarEstado(id, dto)
-                .map(ResponseEntity::ok)
+                .<ResponseEntity<Object>>map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 

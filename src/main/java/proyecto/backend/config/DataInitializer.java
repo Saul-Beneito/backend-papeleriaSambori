@@ -9,6 +9,7 @@ import proyecto.backend.model.Usuario;
 import proyecto.backend.repository.PedidoRepository;
 import proyecto.backend.repository.ProductoRepository;
 import proyecto.backend.repository.UsuarioRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
 
@@ -19,14 +20,26 @@ public class DataInitializer {
     public CommandLineRunner initData(
             UsuarioRepository usuarioRepository,
             ProductoRepository productoRepository,
-            PedidoRepository pedidoRepository) {
+            PedidoRepository pedidoRepository,
+            PasswordEncoder passwordEncoder) {
 
         return args -> {
-            if (usuarioRepository.count() == 0) {
+            boolean sinUsuarios = usuarioRepository.count() == 0;
+            Usuario marivi = usuarioRepository.findByEmail("marivi")
+                    .orElseGet(() -> new Usuario("marivi", "marivi", "marivi1969", "ADMIN"));
+            marivi.setNombre("marivi");
+            if (!marivi.getPassword().startsWith("$2")
+                    || !passwordEncoder.matches("marivi1969", marivi.getPassword())) {
+                marivi.setPassword(passwordEncoder.encode("marivi1969"));
+            }
+            marivi.setRol("ADMIN");
+            usuarioRepository.save(marivi);
+
+            if (sinUsuarios) {
                 // Usuarios iniciales
-                Usuario admin = new Usuario("Administrador", "admin@papeleriasambori.com", "admin123", "ADMIN");
-                Usuario cliente1 = new Usuario("Juan Pérez", "juan@correo.com", "cliente123", "CLIENTE");
-                Usuario cliente2 = new Usuario("María García", "maria@correo.com", "cliente123", "CLIENTE");
+                Usuario admin = new Usuario("Administrador", "admin@papeleriasambori.com", passwordEncoder.encode("admin123"), "ADMIN");
+                Usuario cliente1 = new Usuario("Juan Pérez", "juan@correo.com", passwordEncoder.encode("cliente123"), "CLIENTE");
+                Usuario cliente2 = new Usuario("María García", "maria@correo.com", passwordEncoder.encode("cliente123"), "CLIENTE");
 
                 usuarioRepository.save(admin);
                 usuarioRepository.save(cliente1);
@@ -80,4 +93,3 @@ public class DataInitializer {
         };
     }
 }
-
