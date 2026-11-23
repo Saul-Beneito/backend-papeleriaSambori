@@ -3,17 +3,17 @@ package proyecto.backend.controller;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import proyecto.backend.dto.ResumenMensualDTO;
+import proyecto.backend.security.SoloAdmin;
 import proyecto.backend.service.CuentaService;
 
 @RestController
 @RequestMapping("/api/cuentas")
-@CrossOrigin(originPatterns = "*")
+@SoloAdmin
 public class CuentaController {
 
     private final CuentaService cuentaService;
@@ -46,11 +46,11 @@ public class CuentaController {
             @RequestParam(required = false) Integer anio) {
 
         ResumenMensualDTO resumen = cuentaService.obtenerResumenMensual(mes, anio, 0.4);
-        String csv = cuentaService.exportarInformeMensualCSV(mes, anio);
+        String csv = cuentaService.exportarInformeMensualCSV(resumen);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.parseMediaType("text/csv; charset=UTF-8"));
-        headers.setContentDispositionFormData("attachment", "informe_" + resumen.getMes() + "_" + resumen.getAnio() + ".csv");
+        headers.setContentDispositionFormData("attachment", "informe_" + resumen.mes() + "_" + resumen.anio() + ".csv");
 
         return ResponseEntity.ok()
                 .headers(headers)

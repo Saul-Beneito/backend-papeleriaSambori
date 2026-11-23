@@ -82,11 +82,11 @@ public class ProductoService {
         }
 
         Producto producto = existenteOpt.get();
-        if (dto.getNuevoStock() != null) {
-            producto.setStock(Math.max(0, dto.getNuevoStock()));
-        } else if (dto.getDelta() != null) {
+        if (dto.nuevoStock() != null) {
+            producto.setStock(Math.max(0, dto.nuevoStock()));
+        } else if (dto.delta() != null) {
             int actual = producto.getStock() != null ? producto.getStock() : 0;
-            producto.setStock(Math.max(0, actual + dto.getDelta()));
+            producto.setStock(Math.max(0, actual + dto.delta()));
         }
 
         return Optional.of(productoRepository.save(producto));

@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Archivos subidos por los clientes (datos personales: nunca al repositorio) ###
+uploads/

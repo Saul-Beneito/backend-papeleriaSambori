@@ -1,6 +1,5 @@
 package proyecto.backend.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -37,15 +36,9 @@ public class Pedido {
     @Column(name = "fecha", nullable = false)
     private LocalDateTime fecha;
 
-    @JsonIgnore
+    /** Si el archivo adjunto sigue en el servidor. No se guarda en la base de datos: lo rellena PedidoService. */
     @Transient
-    private byte[] archivoContenido;
-
-    @Transient
-    private String archivoContentType;
-
-    @Transient
-    private String rutaArchivo;
+    private boolean archivoDisponible;
 
     public Pedido() {
         this.fecha = LocalDateTime.now();
@@ -117,64 +110,11 @@ public class Pedido {
         this.fecha = fecha;
     }
 
-    public byte[] getArchivoContenido() {
-        return archivoContenido;
-    }
-
-    public void setArchivoContenido(byte[] archivoContenido) {
-        this.archivoContenido = archivoContenido;
-    }
-
-    public String getArchivoContentType() {
-        return archivoContentType;
-    }
-
-    public void setArchivoContentType(String archivoContentType) {
-        this.archivoContentType = archivoContentType;
-    }
-
-    @JsonIgnore
-    public String getRutaArchivo() {
-        if (rutaArchivo != null && !rutaArchivo.isBlank()) {
-            return rutaArchivo;
-        }
-        if (idPedido == null) {
-            return null;
-        }
-
-        java.nio.file.Path uploadsDir = java.nio.file.Paths.get("uploads", "pedidos").toAbsolutePath().normalize();
-        if (!java.nio.file.Files.isDirectory(uploadsDir)) {
-            return null;
-        }
-        try (java.nio.file.DirectoryStream<java.nio.file.Path> archivos =
-                     java.nio.file.Files.newDirectoryStream(uploadsDir, "pedido-" + idPedido + "-*")) {
-            for (java.nio.file.Path archivo : archivos) {
-                if (java.nio.file.Files.isRegularFile(archivo)) {
-                    return archivo.toString();
-                }
-            }
-        } catch (java.io.IOException ignored) {
-            // Un archivo ausente no impide listar el pedido.
-        }
-        return null;
-    }
-
-    public void setRutaArchivo(String rutaArchivo) {
-        this.rutaArchivo = rutaArchivo;
-    }
-
     public boolean isArchivoDisponible() {
-        if (archivoContenido != null && archivoContenido.length > 0) {
-            return true;
-        }
-        String ruta = getRutaArchivo();
-        if (ruta != null && !ruta.isBlank()) {
-            try {
-                return java.nio.file.Files.exists(java.nio.file.Paths.get(ruta));
-            } catch (Exception ignored) {
-                return false;
-            }
-        }
-        return false;
+        return archivoDisponible;
+    }
+
+    public void setArchivoDisponible(boolean archivoDisponible) {
+        this.archivoDisponible = archivoDisponible;
     }
 }

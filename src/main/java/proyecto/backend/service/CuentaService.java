@@ -70,18 +70,15 @@ public class CuentaService {
         );
     }
 
-    @Transactional(readOnly = true)
-    public String exportarInformeMensualCSV(Integer mes, Integer anio) {
-        ResumenMensualDTO resumen = obtenerResumenMensual(mes, anio, 0.4);
-
+    public String exportarInformeMensualCSV(ResumenMensualDTO resumen) {
         StringBuilder csv = new StringBuilder();
         csv.append("Concepto,Valor\n");
-        csv.append("Periodo,").append(resumen.getNombreMes()).append("\n");
-        csv.append("Pedidos Totales,").append(resumen.getTotalPedidos()).append("\n");
-        csv.append("Ventas del Mes (€),").append(String.format(Locale.US, "%.2f", resumen.getVentasDelMes())).append("\n");
-        csv.append("Ingresos (€),").append(String.format(Locale.US, "%.2f", resumen.getIngresos())).append("\n");
-        csv.append("Gastos Estimados (€),").append(String.format(Locale.US, "%.2f", resumen.getGastos())).append("\n");
-        csv.append("Beneficio Neto (€),").append(String.format(Locale.US, "%.2f", resumen.getBeneficio())).append("\n");
+        csv.append("Periodo,").append(resumen.nombreMes()).append("\n");
+        csv.append("Pedidos Totales,").append(resumen.totalPedidos()).append("\n");
+        csv.append("Ventas del Mes (€),").append(String.format(Locale.US, "%.2f", resumen.ventasDelMes())).append("\n");
+        csv.append("Ingresos (€),").append(String.format(Locale.US, "%.2f", resumen.ingresos())).append("\n");
+        csv.append("Gastos Estimados (€),").append(String.format(Locale.US, "%.2f", resumen.gastos())).append("\n");
+        csv.append("Beneficio Neto (€),").append(String.format(Locale.US, "%.2f", resumen.beneficio())).append("\n");
 
         return csv.toString();
     }
