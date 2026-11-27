@@ -85,6 +85,13 @@ public class SesionService {
         sesionRepository.deleteByIdUsuario(idUsuario);
     }
 
+    /** Cierra las sesiones del usuario en otros dispositivos. La de esta petición sigue abierta. */
+    @Transactional
+    public void cerrarOtrasSesiones(Long idUsuario, HttpServletRequest request) {
+        String token = tokenDePeticion(request);
+        sesionRepository.deleteByIdUsuarioAndTokenHashNot(idUsuario, token != null ? hash(token) : "");
+    }
+
     private ResponseCookie cookie(String valor, Duration duracion) {
         return ResponseCookie.from(NOMBRE_COOKIE, valor)
                 .httpOnly(true)

@@ -24,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import proyecto.backend.dto.ActualizarEstadoDTO;
-import proyecto.backend.dto.SolicitudCompraDTO;
 import proyecto.backend.dto.SolicitudFotocopiaDTO;
 import proyecto.backend.dto.SolicitudFotografiaDTO;
 import proyecto.backend.dto.SolicitudLibroDTO;
@@ -97,7 +96,7 @@ public class PedidoController {
                         .body(new ByteArrayResource(archivo.contenido())))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.GONE)
                         .header(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_PLAIN_VALUE + ";charset=UTF-8")
-                        .body(new ByteArrayResource("El archivo ha sido eliminado del servidor porque el pedido ya está acabado."
+                        .body(new ByteArrayResource("El archivo ha sido eliminado del servidor porque el pedido ya está acabado o cancelado."
                                 .getBytes(StandardCharsets.UTF_8))));
     }
 
@@ -112,16 +111,6 @@ public class PedidoController {
         }
         pedido.setIdPedido(null);
         return creado(pedidoService.crearPedido(pedido));
-    }
-
-    /** Compra de productos del catálogo. */
-    @PostMapping("/compra")
-    public ResponseEntity<Pedido> crearPedidoCompra(@RequestBody SolicitudCompraDTO solicitud,
-            @RequestAttribute(USUARIO) Usuario actual) {
-        if (solicitud.items() == null || solicitud.items().isEmpty()) {
-            return ResponseEntity.badRequest().build();
-        }
-        return creado(pedidoService.crearPedidoCompra(clienteDelPedido(actual, solicitud.idCliente()), solicitud));
     }
 
     /** Fotocopias sin archivo adjunto (JSON). */
@@ -212,6 +201,9 @@ public class PedidoController {
     }
 
     private static ArchivoAdjunto adjunto(MultipartFile archivo) throws IOException {
+        if (archivo.isEmpty()) {
+            throw new IllegalArgumentException("El archivo está vacío.");
+        }
         return new ArchivoAdjunto(archivo.getOriginalFilename(), archivo.getBytes());
     }
 

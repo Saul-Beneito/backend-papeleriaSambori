@@ -31,17 +31,6 @@ public class ProductoController {
     }
 
     /**
-     * Obtener listado de productos con filtros opcionales por categoría o término de búsqueda.
-     */
-    @Publico
-    @GetMapping
-    public ResponseEntity<List<Producto>> listarProductos(
-            @RequestParam(required = false) String categoria,
-            @RequestParam(required = false) String buscar) {
-        return ResponseEntity.ok(productoService.listarProductos(categoria, buscar));
-    }
-
-    /**
      * Obtener el detalle de un producto por su ID.
      */
     @Publico
@@ -50,15 +39,6 @@ public class ProductoController {
         return productoService.obtenerPorId(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
-    }
-
-    /**
-     * Obtener todas las categorías distintas de productos.
-     */
-    @Publico
-    @GetMapping("/categorias")
-    public ResponseEntity<List<String>> listarCategorias() {
-        return ResponseEntity.ok(productoService.listarCategorias());
     }
 
     /**
@@ -76,9 +56,6 @@ public class ProductoController {
     @SoloAdmin
     @PostMapping
     public ResponseEntity<Producto> crearProducto(@RequestBody Producto producto) {
-        if (producto.getNombre() == null || producto.getPrecio() == null) {
-            return ResponseEntity.badRequest().build();
-        }
         producto.setIdProducto(null);
         Producto guardado = productoService.crearProducto(producto);
         return ResponseEntity.status(HttpStatus.CREATED).body(guardado);

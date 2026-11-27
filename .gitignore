@@ -32,5 +32,10 @@ build/
 ### VS Code ###
 .vscode/
 
+### Claves (el ejemplo sin claves sí se sube) ###
+.env
+.env.*
+!.env.example
+
 ### Archivos subidos por los clientes (datos personales: nunca al repositorio) ###
 uploads/

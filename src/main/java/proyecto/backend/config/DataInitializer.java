@@ -69,19 +69,9 @@ public class DataInitializer {
         usuarioRepository.save(cliente1);
         usuarioRepository.save(cliente2);
 
-        productoRepository.save(new Producto("Cuaderno A4 Cuadrícula", "Cuaderno 80 hojas espiral", 2.50, 45, "Papelería", null, null));
-        productoRepository.save(new Producto("Bolígrafo Azul 0.7mm", "Bolígrafo tinta gel punta fina", 1.20, 120, "Material Escolar", null, null));
-        productoRepository.save(new Producto("Paquete Folios A4 500 uds", "Papel multiuso 80g blanco", 4.90, 60, "Papelería", null, null));
         productoRepository.save(new Producto("El principito", "Clásico de la literatura por Antoine de Saint-Exupéry", 9.95, 10, "Libros", "Antoine de Saint-Exupéry", "978-0156012195"));
         productoRepository.save(new Producto("Cien años de soledad", "Obra maestra de Gabriel García Márquez", 14.50, 5, "Libros", "Gabriel García Márquez", "978-0307474728"));
 
-        pedidoRepository.save(new Pedido(
-                cliente1.getIdUsuario(),
-                "COMPRA",
-                "{\"tipo\":\"COMPRA\",\"items\":[{\"idProducto\":1,\"nombre\":\"Cuaderno A4\",\"cantidad\":2,\"precioUnitario\":2.50}]}",
-                5.00,
-                "LISTO",
-                LocalDateTime.now().minusDays(1)));
         pedidoRepository.save(new Pedido(
                 cliente1.getIdUsuario(),
                 "FOTOCOPIAS",

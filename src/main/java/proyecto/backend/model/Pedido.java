@@ -22,7 +22,7 @@ public class Pedido {
     private Long idCliente;
 
     @Column(name = "tipo_pedido", nullable = false)
-    private String tipoPedido; // COMPRA, FOTOCOPIAS, FOTOGRAFIAS, LIBRO
+    private String tipoPedido; // FOTOCOPIAS, FOTOGRAFIAS, LIBRO (y COMPRA en pedidos antiguos)
 
     @Column(name = "detalles_pedido", length = 65535, columnDefinition = "TEXT")
     private String detallesPedido; // JSON o texto descriptivo del pedido

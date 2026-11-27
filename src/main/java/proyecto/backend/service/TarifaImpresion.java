@@ -28,7 +28,7 @@ public class TarifaImpresion {
      * Precio de cada hoja impresa.
      *
      * @param tipoFotocopia tipo indicado por el cliente, en minúsculas ("color", "blanco y negro", "doble cara")
-     * @param hojas         hojas que ocupa una copia del documento (decide el tramo de precio)
+     * @param hojas         hojas de todo el pedido, contando las copias (decide el tramo de precio)
      */
     public double precioHoja(String tipoFotocopia, String tamano, String gramaje, boolean color, String caras, int hojas) {
         boolean a3 = "A3".equals(tamano);

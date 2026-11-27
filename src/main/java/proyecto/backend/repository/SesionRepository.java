@@ -12,4 +12,5 @@ public interface SesionRepository extends JpaRepository<Sesion, Long> {
     Optional<Sesion> findByTokenHash(String tokenHash);
     void deleteByTokenHash(String tokenHash);
     void deleteByIdUsuario(Long idUsuario);
+    void deleteByIdUsuarioAndTokenHashNot(Long idUsuario, String tokenHash);
 }

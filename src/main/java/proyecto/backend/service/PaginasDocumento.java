@@ -26,14 +26,39 @@ import org.springframework.stereotype.Component;
 public class PaginasDocumento {
 
     private static final Set<String> EXTENSIONES_CONVERTIBLES = Set.of("doc", "docx", "odt");
+    private static final Set<String> EXTENSIONES_IMAGEN = Set.of("jpg", "jpeg", "png");
+    /** Donde se instala LibreOffice en Windows, que no lo añade al PATH. */
+    private static final Path LIBREOFFICE_WINDOWS = Paths.get("C:\\Program Files\\LibreOffice\\program\\soffice.exe");
     private static final int MAX_PAGINAS_POR_RANGO = 10_000;
     private static final int SEGUNDOS_MAXIMOS_CONVERSION = 30;
 
     private record Rango(int inicio, int fin) {
     }
 
+    /**
+     * Páginas del documento que hay que imprimir: las de la selección o, si está vacía, todas.
+     * Lanza {@link IllegalArgumentException} si se pide una página que el documento no tiene.
+     */
+    public int paginasAImprimir(String seleccion, ArchivoAdjunto archivo) {
+        List<Rango> rangos = rangos(seleccion);
+        if (rangos.isEmpty()) {
+            return paginasDe(archivo);
+        }
+        if (EXTENSIONES_IMAGEN.contains(archivo.extension()) && !esPdf(archivo.contenido())) {
+            throw new IllegalArgumentException(
+                    "Para seleccionar páginas concretas debes adjuntar un PDF, Word o Writer válido.");
+        }
+        int totalPaginas = paginasDe(archivo);
+        int paginaMaxima = rangos.stream().mapToInt(Rango::fin).max().orElse(0);
+        if (paginaMaxima > totalPaginas) {
+            throw new IllegalArgumentException(
+                    "El documento tiene " + totalPaginas + " páginas y se ha solicitado la página " + paginaMaxima + ".");
+        }
+        return contar(seleccion);
+    }
+
     /** Número de páginas distintas de la selección, o 0 si está vacía. */
-    public int contar(String seleccion) {
+    private int contar(String seleccion) {
         Set<Integer> paginas = new HashSet<>();
         for (Rango rango : rangos(seleccion)) {
             for (int pagina = rango.inicio(); pagina <= rango.fin(); pagina++) {
@@ -41,23 +66,6 @@ public class PaginasDocumento {
             }
         }
         return paginas.size();
-    }
-
-    /** Comprueba que ninguna página seleccionada supera las que tiene el documento. */
-    public void validarContraDocumento(String seleccion, ArchivoAdjunto archivo) {
-        List<Rango> rangos = rangos(seleccion);
-        if (rangos.isEmpty()) {
-            return;
-        }
-        if (archivo == null || archivo.estaVacio()) {
-            throw new IllegalArgumentException("No se ha recibido ningún archivo para validar las páginas.");
-        }
-        int paginaMaxima = rangos.stream().mapToInt(Rango::fin).max().orElse(0);
-        int totalPaginas = paginasDe(archivo);
-        if (paginaMaxima > totalPaginas) {
-            throw new IllegalArgumentException(
-                    "El PDF tiene " + totalPaginas + " páginas y se ha solicitado la página " + paginaMaxima + ".");
-        }
     }
 
     private List<Rango> rangos(String seleccion) {
@@ -82,10 +90,17 @@ public class PaginasDocumento {
     }
 
     private int paginasDe(ArchivoAdjunto archivo) {
+        // Una imagen siempre es una página.
+        if (EXTENSIONES_IMAGEN.contains(archivo.extension()) && !esPdf(archivo.contenido())) {
+            if (!archivo.esImagen()) {
+                throw new IllegalArgumentException("El archivo no es una imagen válida.");
+            }
+            return 1;
+        }
         try (PDDocument pdf = Loader.loadPDF(comoPdf(archivo))) {
             return pdf.getNumberOfPages();
         } catch (IOException exception) {
-            throw new IllegalArgumentException("No se ha podido leer el PDF para comprobar sus páginas.", exception);
+            throw new IllegalArgumentException("No se ha podido leer el documento para contar sus páginas.", exception);
         }
     }
 
@@ -94,8 +109,7 @@ public class PaginasDocumento {
             return archivo.contenido();
         }
         if (!EXTENSIONES_CONVERTIBLES.contains(archivo.extension())) {
-            throw new IllegalArgumentException(
-                    "Para seleccionar páginas concretas debes adjuntar un PDF, Word o Writer válido.");
+            throw new IllegalArgumentException("El archivo no es un PDF, Word o Writer válido.");
         }
         return convertirConLibreOffice(archivo);
     }
@@ -109,7 +123,7 @@ public class PaginasDocumento {
             Files.write(entrada, archivo.contenido());
 
             Process proceso = new ProcessBuilder(
-                    "soffice", "--headless", "--convert-to", "pdf",
+                    ejecutableLibreOffice(), "--headless", "--convert-to", "pdf",
                     "--outdir", carpetaTemporal.toString(), entrada.toString())
                     .redirectErrorStream(true)
                     .start();
@@ -130,13 +144,17 @@ public class PaginasDocumento {
             return Files.readAllBytes(pdf);
         } catch (IOException exception) {
             throw new IllegalArgumentException(
-                    "No se puede comprobar este documento porque LibreOffice no está instalado o no está disponible.", exception);
+                    "Ahora mismo no se pueden contar las páginas de este documento. Súbelo en PDF.", exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalArgumentException("Se interrumpió la comprobación de páginas del documento.", exception);
         } finally {
             borrarCarpeta(carpetaTemporal);
         }
+    }
+
+    private static String ejecutableLibreOffice() {
+        return Files.isRegularFile(LIBREOFFICE_WINDOWS) ? LIBREOFFICE_WINDOWS.toString() : "soffice";
     }
 
     private static boolean esPdf(byte[] contenido) {

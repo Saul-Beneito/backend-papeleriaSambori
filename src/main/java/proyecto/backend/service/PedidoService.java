@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -12,11 +11,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import proyecto.backend.dto.ItemCompraDTO;
-import proyecto.backend.dto.SolicitudCompraDTO;
 import proyecto.backend.dto.SolicitudFotocopiaDTO;
 import proyecto.backend.dto.SolicitudFotografiaDTO;
 import proyecto.backend.dto.SolicitudLibroDTO;
@@ -36,7 +34,10 @@ public class PedidoService {
     private static final Set<String> EXTENSIONES_FOTOCOPIA = Set.of("pdf", "doc", "docx", "odt", "jpg", "jpeg", "png");
     private static final Set<String> EXTENSIONES_FOTOGRAFIA = Set.of("jpg", "jpeg", "png", "webp");
     private static final Set<String> ESTADOS_ACABADOS = Set.of("LISTO", "ACABADO", "TERMINADO", "ENTREGADO");
-    private static final int MAX_CANTIDAD_POR_PRODUCTO = 1000;
+    private static final int MAX_COPIAS = 10_000;
+    private static final int MAX_COPIAS_FOTO = 1000;
+    private static final int MAX_PAGINAS = 10_000;
+    private static final int MAX_DIAPOSITIVAS_POR_PAGINA = 16;
 
     /** Archivo listo para descargar. */
     public record ArchivoDescarga(String nombre, byte[] contenido) {
@@ -48,9 +49,12 @@ public class PedidoService {
     private final TarifaImpresion tarifas;
     private final PaginasDocumento paginas;
     private final JsonMapper jsonMapper;
+    private final ApplicationEventPublisher eventos;
 
     public PedidoService(PedidoRepository pedidoRepository, ProductoRepository productoRepository,
-            ArchivoPedidoService archivos, TarifaImpresion tarifas, PaginasDocumento paginas, JsonMapper jsonMapper) {
+            ArchivoPedidoService archivos, TarifaImpresion tarifas, PaginasDocumento paginas, JsonMapper jsonMapper,
+            ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.pedidoRepository = pedidoRepository;
         this.productoRepository = productoRepository;
         this.archivos = archivos;
@@ -120,47 +124,26 @@ public class PedidoService {
         return pedidoRepository.save(pedido);
     }
 
-    /** Compra de productos del catálogo. El precio y el nombre salen siempre de la base de datos. */
-    @Transactional
-    public Pedido crearPedidoCompra(Long idCliente, SolicitudCompraDTO solicitud) {
-        double total = 0.0;
-        List<Map<String, Object>> lineas = new ArrayList<>();
-        for (ItemCompraDTO item : solicitud.items()) {
-            if (item.idProducto() == null) {
-                throw new IllegalArgumentException("Falta indicar el producto.");
-            }
-            int cantidad = item.cantidad() != null ? item.cantidad() : 1;
-            if (cantidad < 1 || cantidad > MAX_CANTIDAD_POR_PRODUCTO) {
-                throw new IllegalArgumentException("La cantidad debe estar entre 1 y " + MAX_CANTIDAD_POR_PRODUCTO + ".");
-            }
-            Producto producto = productoRepository.findById(item.idProducto())
-                    .orElseThrow(() -> new IllegalArgumentException("El producto " + item.idProducto() + " no existe."));
-            double precio = producto.getPrecio() != null ? producto.getPrecio() : 0.0;
-            total += precio * cantidad;
-            lineas.add(detalles(
-                    "idProducto", producto.getIdProducto(),
-                    "nombre", producto.getNombre(),
-                    "cantidad", cantidad,
-                    "precioUnitario", precio));
-        }
-
-        Map<String, Object> detalles = detalles("tipo", "COMPRA", "items", lineas, "notas", solicitud.notas());
-        return guardarNuevo(idCliente, "COMPRA", detalles, total, null);
-    }
-
     /** Fotocopias: el precio depende del papel, el color, las caras, las hojas, el plastificado y la encuadernación. */
     @Transactional
     public Pedido solicitarFotocopias(Long idCliente, SolicitudFotocopiaDTO solicitud, ArchivoAdjunto archivo) {
         archivos.validarExtension(archivo, EXTENSIONES_FOTOCOPIA, "Solo se aceptan archivos PDF, DOC, DOCX, ODT, JPG y PNG.");
 
         String seleccion = texto(solicitud.paginasSeleccionadas()).trim();
-        int paginasSeleccionadas = paginas.contar(seleccion);
-        paginas.validarContraDocumento(seleccion, archivo);
-
-        int numeroPaginas = paginasSeleccionadas > 0 ? paginasSeleccionadas : positivo(solicitud.numeroPaginas(), 1);
-        int diapositivasPorPagina = positivo(solicitud.diapositivasPorPagina(), 1);
-        int hojas = (numeroPaginas + diapositivasPorPagina - 1) / diapositivasPorPagina; // redondeo hacia arriba
         int copias = positivo(solicitud.numeroCopias(), 1);
+        if (copias > MAX_COPIAS) {
+            throw new IllegalArgumentException("No se pueden pedir más de " + MAX_COPIAS + " copias.");
+        }
+        int numeroPaginas = numeroPaginas(solicitud, seleccion, archivo);
+        if (numeroPaginas > MAX_PAGINAS) {
+            throw new IllegalArgumentException("El documento no puede tener más de " + MAX_PAGINAS + " páginas.");
+        }
+        int diapositivasPorPagina = positivo(solicitud.diapositivasPorPagina(), 1);
+        if (diapositivasPorPagina > MAX_DIAPOSITIVAS_POR_PAGINA) {
+            throw new IllegalArgumentException("No se pueden poner más de " + MAX_DIAPOSITIVAS_POR_PAGINA + " diapositivas por página.");
+        }
+        int hojas = (numeroPaginas + diapositivasPorPagina - 1) / diapositivasPorPagina; // redondeo hacia arriba
+        int totalHojas = hojas * copias;
 
         String tipoFotocopia = texto(solicitud.tipoFotocopia());
         String tamano = solicitud.tamanoPapel() != null ? solicitud.tamanoPapel().toUpperCase(Locale.ROOT) : "A4";
@@ -170,8 +153,8 @@ public class PedidoService {
         boolean plastificado = Boolean.TRUE.equals(solicitud.plastificado());
         boolean color = tipoFotocopia.toLowerCase(Locale.ROOT).contains("color");
 
-        double precioHoja = tarifas.precioHoja(tipoFotocopia.toLowerCase(Locale.ROOT), tamano, gramaje, color, caras, hojas);
-        double total = hojas * copias * precioHoja
+        double precioHoja = tarifas.precioHoja(tipoFotocopia.toLowerCase(Locale.ROOT), tamano, gramaje, color, caras, totalHojas);
+        double total = totalHojas * precioHoja
                 + copias * tarifas.precioEncuadernado(encuadernado)
                 + (plastificado ? copias * tarifas.precioPlastificado(tamano) : 0.0);
 
@@ -197,10 +180,16 @@ public class PedidoService {
     @Transactional
     public Pedido solicitarFotografias(Long idCliente, SolicitudFotografiaDTO solicitud, ArchivoAdjunto archivo) {
         archivos.validarExtension(archivo, EXTENSIONES_FOTOGRAFIA, "Solo se aceptan fotografías JPG, JPEG, PNG y WEBP.");
+        if (archivo != null && !archivo.esImagen()) {
+            throw new IllegalArgumentException("El archivo no es una fotografía JPG, PNG o WEBP válida.");
+        }
 
         String tipoImpresion = solicitud.tipoImpresion() != null ? solicitud.tipoImpresion() : "fotos";
         String tamano = solicitud.tamano() != null ? solicitud.tamano() : "10x15";
         int copias = positivo(solicitud.numeroCopias(), 1);
+        if (copias > MAX_COPIAS_FOTO) {
+            throw new IllegalArgumentException("No se pueden pedir más de " + MAX_COPIAS_FOTO + " copias.");
+        }
         double total = copias * tarifas.precioFotografia(tipoImpresion, tamano);
 
         Map<String, Object> detalles = detalles(
@@ -227,6 +216,7 @@ public class PedidoService {
         double precio = 0.0;
         if (solicitud.idProducto() != null) {
             Producto libro = productoRepository.findById(solicitud.idProducto())
+                    .filter(producto -> "Libros".equalsIgnoreCase(producto.getCategoria()))
                     .orElseThrow(() -> new IllegalArgumentException("El libro " + solicitud.idProducto() + " no existe."));
             titulo = libro.getNombre();
             autor = libro.getAutor();
@@ -241,13 +231,17 @@ public class PedidoService {
 
     // ---------------------------------------------------------------- Cambios de estado
 
-    /** Cambia el estado. Al acabar el pedido se borra su archivo para no ocupar espacio. */
+    /** Cambia el estado. Al acabar o cancelar el pedido se borra su archivo: ya no hace falta. */
     @Transactional
     public Optional<Pedido> actualizarEstado(Long id, String nuevoEstado) {
         return pedidoRepository.findById(id).map(pedido -> {
+            boolean yaEstabaAcabado = estaAcabado(pedido.getEstado());
             pedido.setEstado(nuevoEstado.toUpperCase(Locale.ROOT));
             Pedido guardado = pedidoRepository.save(pedido);
-            if (estaAcabado(guardado.getEstado())) {
+            if (estaAcabado(guardado.getEstado()) || "CANCELADO".equals(guardado.getEstado())) {
+                if (!yaEstabaAcabado && !"CANCELADO".equals(guardado.getEstado()) && !"ENTREGADO".equals(guardado.getEstado())) {
+                    eventos.publishEvent(new AvisosPedidoService.PedidoListo(guardado));
+                }
                 archivos.eliminar(id);
                 guardado.setArchivoDisponible(false);
             } else {
@@ -269,6 +263,17 @@ public class PedidoService {
 
     // ---------------------------------------------------------------- Utilidades
 
+    /** Con archivo, las páginas se cuentan en el documento; lo que diga el cliente solo vale si no lo adjunta. */
+    private int numeroPaginas(SolicitudFotocopiaDTO solicitud, String seleccion, ArchivoAdjunto archivo) {
+        if (archivo != null && !archivo.estaVacio()) {
+            return paginas.paginasAImprimir(seleccion, archivo);
+        }
+        if (!seleccion.isEmpty()) {
+            throw new IllegalArgumentException("No se ha recibido ningún archivo para validar las páginas.");
+        }
+        return positivo(solicitud.numeroPaginas(), 1);
+    }
+
     private Pedido guardarNuevo(Long idCliente, String tipo, Map<String, Object> detalles, double total,
             ArchivoAdjunto archivo) {
         Pedido pedido = new Pedido();
@@ -281,6 +286,7 @@ public class PedidoService {
 
         Pedido guardado = pedidoRepository.save(pedido);
         guardado.setArchivoDisponible(archivos.guardar(guardado.getIdPedido(), archivo));
+        eventos.publishEvent(new AvisosPedidoService.PedidoNuevo(guardado));
         return guardado;
     }
 

@@ -1,7 +1,10 @@
 package proyecto.backend.controller;
 
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -19,14 +22,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.servlet.http.HttpServletRequest;
+import proyecto.backend.dto.ActualizarUsuarioDTO;
 import proyecto.backend.dto.LoginDTO;
 import proyecto.backend.dto.VerificarEmailDTO;
 import proyecto.backend.model.Usuario;
 import proyecto.backend.security.AuthInterceptor;
+import proyecto.backend.security.LimitadorIntentos;
 import proyecto.backend.security.Publico;
 import proyecto.backend.security.SoloAdmin;
 import proyecto.backend.service.SesionService;
 import proyecto.backend.service.UsuarioService;
+import proyecto.backend.service.Validacion;
 
 @RestController
 @RequestMapping("/api/usuarios")
@@ -34,8 +40,10 @@ public class UsuarioController {
 
     private final UsuarioService usuarioService;
     private final SesionService sesionService;
+    private final LimitadorIntentos limitador;
 
-    public UsuarioController(UsuarioService usuarioService, SesionService sesionService) {
+    public UsuarioController(UsuarioService usuarioService, SesionService sesionService, LimitadorIntentos limitador) {
+        this.limitador = limitador;
         this.usuarioService = usuarioService;
         this.sesionService = sesionService;
     }
@@ -97,10 +105,10 @@ public class UsuarioController {
 
         String nombre = usuario.getNombre().trim();
         String email = usuario.getEmail().trim();
-        if (usuarioService.existePorNombre(nombre)) {
+        if (usuarioService.identificadorOcupado(nombre, null)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body("El nombre de usuario ya se encuentra registrado");
         }
-        if (usuarioService.existePorEmailIgnoreCase(email)) {
+        if (usuarioService.identificadorOcupado(email, null)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body("El email ya se encuentra registrado");
         }
 
@@ -113,6 +121,9 @@ public class UsuarioController {
         try {
             Usuario guardado = usuarioService.registrarUsuarioPendiente(usuario);
             return ResponseEntity.status(HttpStatus.CREATED).body(guardado);
+        } catch (DataIntegrityViolationException | ConcurrencyFailureException exception) {
+            // Dos registros con el mismo email a la vez: el otro ha llegado antes.
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("El email ya se encuentra registrado");
         } catch (MailException exception) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body("No se pudo enviar el correo de verificación. Comprueba la configuración SMTP.");
@@ -131,19 +142,50 @@ public class UsuarioController {
     }
 
     /**
+     * Enviar otro código de verificación (si el anterior caducó, se perdió o se agotaron los intentos).
+     */
+    @Publico
+    @PostMapping("/reenviar-codigo")
+    public ResponseEntity<String> reenviarCodigo(@RequestBody ReenvioDTO datos) {
+        if (datos.email() == null || datos.email().isBlank()) {
+            return ResponseEntity.badRequest().body("Email requerido");
+        }
+        try {
+            return usuarioService.reenviarCodigo(datos.email().trim())
+                    ? ResponseEntity.noContent().build()
+                    : ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                            .body("Espera unos minutos antes de pedir otro código.");
+        } catch (MailException exception) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("No se pudo enviar el correo de verificación.");
+        }
+    }
+
+    /**
      * Iniciar sesión: valida las credenciales y entrega la cookie de sesión (HttpOnly).
+     * Si el email está sin verificar responde 403 con ese email, para poder terminar el registro.
      */
     @Publico
     @PostMapping("/login")
-    public ResponseEntity<Object> login(@RequestBody LoginDTO loginDTO) {
+    public ResponseEntity<Object> login(@RequestBody LoginDTO loginDTO, HttpServletRequest request) {
         if (loginDTO.email() == null || loginDTO.password() == null) {
             return ResponseEntity.badRequest().body("Email y contraseña requeridos");
         }
 
-        return usuarioService.login(loginDTO)
-                .<ResponseEntity<Object>>map(usuario -> ResponseEntity.ok()
-                        .header(HttpHeaders.SET_COOKIE, sesionService.iniciarSesion(usuario).toString())
-                        .body(usuario))
+        if (!limitador.intentar(loginDTO.email(), request.getRemoteAddr())) {
+            return demasiadosIntentos();
+        }
+        Optional<Usuario> identificado = usuarioService.login(loginDTO);
+        if (identificado.isPresent()) {
+            limitador.acierto(loginDTO.email(), request.getRemoteAddr());
+        }
+        return identificado
+                .<ResponseEntity<Object>>map(usuario -> usuario.isEmailVerificado()
+                        ? ResponseEntity.ok()
+                                .header(HttpHeaders.SET_COOKIE, sesionService.iniciarSesion(usuario).toString())
+                                .body(usuario)
+                        : ResponseEntity.status(HttpStatus.FORBIDDEN)
+                                .body(new SinVerificarDTO(usuario.getEmail())))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Credenciales incorrectas"));
     }
 
@@ -161,22 +203,37 @@ public class UsuarioController {
      * Actualizar datos de un usuario (nombre, email o contraseña). Solo el propio usuario o un administrador.
      */
     @PutMapping("/{id}")
-    public ResponseEntity<Object> actualizarUsuario(@PathVariable Long id, @RequestBody Usuario datos,
-            @RequestAttribute(AuthInterceptor.ATRIBUTO_USUARIO) Usuario actual) {
+    public ResponseEntity<Object> actualizarUsuario(@PathVariable Long id, @RequestBody ActualizarUsuarioDTO datos,
+            @RequestAttribute(AuthInterceptor.ATRIBUTO_USUARIO) Usuario actual, HttpServletRequest request) {
         if (!esElMismoOAdmin(actual, id)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("No puedes modificar otra cuenta");
         }
-        if (datos.getNombre() != null && datos.getNombre().isBlank()) {
-            return ResponseEntity.badRequest().body("El nombre no puede estar vacío");
+        if (datos.nombre() != null && usuarioService.identificadorOcupado(datos.nombre().trim(), id)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("El nombre de usuario ya se encuentra registrado");
         }
-        if (datos.getEmail() != null && datos.getEmail().isBlank()) {
-            return ResponseEntity.badRequest().body("El email no puede estar vacío");
+        if (datos.email() != null && usuarioService.identificadorOcupado(datos.email().trim(), id)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("El email ya se encuentra registrado");
         }
-        return usuarioService.actualizarUsuario(id, datos)
+
+        boolean cambiaContrasena = UsuarioService.cambiaContrasena(datos);
+        boolean pedirActual = cambiaContrasena && id.equals(actual.getIdUsuario());
+        String cuenta = "contrasena de " + id;
+        if (pedirActual) {
+            Validacion.contrasena(datos.password()); // antes de contar el intento
+            if (!limitador.intentar(cuenta, request.getRemoteAddr())) {
+                return demasiadosIntentos();
+            }
+        }
+        Optional<Usuario> actualizado = usuarioService.actualizarUsuario(id, datos, pedirActual);
+        if (actualizado.isPresent() && cambiaContrasena) {
+            sesionService.cerrarOtrasSesiones(id, request);
+            if (pedirActual) {
+                limitador.acierto(cuenta, request.getRemoteAddr());
+            }
+        }
+        return actualizado
                 .<ResponseEntity<Object>>map(ResponseEntity::ok)
-                .orElseGet(() -> datos.getEmail() != null && usuarioService.existePorEmail(datos.getEmail())
-                        ? ResponseEntity.status(HttpStatus.CONFLICT).body("El email ya se encuentra registrado")
-                        : ResponseEntity.notFound().build());
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @SoloAdmin
@@ -206,10 +263,22 @@ public class UsuarioController {
         return ResponseEntity.noContent().build();
     }
 
+    private static ResponseEntity<Object> demasiadosIntentos() {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body("Demasiados intentos fallidos. Espera 15 minutos y vuelve a probar.");
+    }
+
     private boolean esElMismoOAdmin(Usuario actual, Long id) {
         return AuthInterceptor.esAdmin(actual) || id.equals(actual.getIdUsuario());
     }
 
     private record BloqueoDTO(Boolean bloqueado) {
+    }
+
+    private record ReenvioDTO(String email) {
+    }
+
+    /** Respuesta del login cuando la contraseña es correcta pero falta verificar el email. */
+    private record SinVerificarDTO(String emailSinVerificar) {
     }
 }

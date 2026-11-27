@@ -1,6 +1,7 @@
 package proyecto.backend.service;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,7 +35,10 @@ public class ArchivoPedidoService {
         }
     }
 
-    /** Guarda el archivo del pedido. Devuelve false si no se pudo (el pedido se crea igualmente). */
+    /**
+     * Guarda el archivo del pedido. Devuelve false si el pedido no lleva archivo y lanza
+     * {@link UncheckedIOException} si no se puede guardar, para que el pedido no se cree sin él.
+     */
     public boolean guardar(Long idPedido, ArchivoAdjunto archivo) {
         if (archivo == null || archivo.estaVacio()) {
             return false;
@@ -46,8 +50,9 @@ public class ArchivoPedidoService {
             Files.write(directorio.resolve("pedido-" + idPedido + "-" + nombreSeguro), archivo.contenido());
             return true;
         } catch (IOException exception) {
-            log.warn("No se pudo guardar el archivo del pedido {}: {}", idPedido, exception.getMessage());
-            return false;
+            log.error("No se pudo guardar el archivo del pedido {}", idPedido, exception);
+            eliminar(idPedido); // por si se llegó a escribir una parte
+            throw new UncheckedIOException(exception);
         }
     }
 
