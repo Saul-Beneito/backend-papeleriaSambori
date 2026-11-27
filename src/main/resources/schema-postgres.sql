@@ -15,7 +15,10 @@ CREATE TABLE IF NOT EXISTS usuarios (
     email VARCHAR(150) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
     rol VARCHAR(50) NOT NULL DEFAULT 'CLIENTE',
-    bloqueado BOOLEAN NOT NULL DEFAULT FALSE
+    bloqueado BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verificado BOOLEAN NOT NULL DEFAULT TRUE,
+    codigo_verificacion VARCHAR(6),
+    codigo_verificacion_expira TIMESTAMP WITH TIME ZONE
 );
 
 -- 3. Tabla Productos

@@ -1,12 +1,14 @@
 package proyecto.backend.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 
 @Entity
 @Table(name = "usuarios")
@@ -32,6 +34,21 @@ public class Usuario {
 
     @Column(name = "bloqueado", nullable = false)
     private boolean bloqueado = false;
+
+    @Column(name = "email_verificado", nullable = false)
+    private boolean emailVerificado = true;
+
+    @Column(name = "codigo_verificacion")
+    @JsonIgnore
+    private String codigoVerificacion;
+
+    @Column(name = "codigo_verificacion_expira")
+    @JsonIgnore
+    private Instant codigoVerificacionExpira;
+
+    @Column(name = "intentos_verificacion")
+    @JsonIgnore
+    private Integer intentosVerificacion;
 
     public Usuario() {
     }
@@ -97,5 +114,37 @@ public class Usuario {
 
     public void setBloqueado(boolean bloqueado) {
         this.bloqueado = bloqueado;
+    }
+
+    public boolean isEmailVerificado() {
+        return emailVerificado;
+    }
+
+    public void setEmailVerificado(boolean emailVerificado) {
+        this.emailVerificado = emailVerificado;
+    }
+
+    public String getCodigoVerificacion() {
+        return codigoVerificacion;
+    }
+
+    public void setCodigoVerificacion(String codigoVerificacion) {
+        this.codigoVerificacion = codigoVerificacion;
+    }
+
+    public Instant getCodigoVerificacionExpira() {
+        return codigoVerificacionExpira;
+    }
+
+    public void setCodigoVerificacionExpira(Instant codigoVerificacionExpira) {
+        this.codigoVerificacionExpira = codigoVerificacionExpira;
+    }
+
+    public Integer getIntentosVerificacion() {
+        return intentosVerificacion;
+    }
+
+    public void setIntentosVerificacion(Integer intentosVerificacion) {
+        this.intentosVerificacion = intentosVerificacion;
     }
 }

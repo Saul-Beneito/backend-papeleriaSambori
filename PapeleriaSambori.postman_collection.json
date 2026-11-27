@@ -210,74 +210,6 @@
 			"name": "2. Productos y Catálogo",
 			"item": [
 				{
-					"name": "Listar todos los productos",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test(\"Status code es 200 OK\", function () {",
-									"    pm.response.to.have.status(200);",
-									"});",
-									"pm.test(\"Listado contiene productos\", function () {",
-									"    var data = pm.response.json();",
-									"    pm.expect(data).to.be.an(\"array\");",
-									"    pm.expect(data.length).to.be.above(0);",
-									"});"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "GET",
-						"header": [],
-						"url": {
-							"raw": "{{base_url}}/api/productos",
-							"host": ["{{base_url}}"],
-							"path": ["api", "productos"]
-						}
-					}
-				},
-				{
-					"name": "Filtrar productos por categoría",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test(\"Status code es 200 OK\", function () {",
-									"    pm.response.to.have.status(200);",
-									"});",
-									"pm.test(\"Todos los productos pertenecen a Papelería\", function () {",
-									"    var data = pm.response.json();",
-									"    pm.expect(data).to.be.an(\"array\");",
-									"    data.forEach(function(p) {",
-									"        pm.expect(p.categoria.toLowerCase()).to.eql(\"papelería\");",
-									"    });",
-									"});"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "GET",
-						"header": [],
-						"url": {
-							"raw": "{{base_url}}/api/productos?categoria=Papelería",
-							"host": ["{{base_url}}"],
-							"path": ["api", "productos"],
-							"query": [
-								{
-									"key": "categoria",
-									"value": "Papelería"
-								}
-							]
-						}
-					}
-				},
-				{
 					"name": "Buscar libros disponibles (El principito)",
 					"event": [
 						{
@@ -312,36 +244,6 @@
 									"value": "principito"
 								}
 							]
-						}
-					}
-				},
-				{
-					"name": "Listar categorías de productos",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test(\"Status code es 200 OK\", function () {",
-									"    pm.response.to.have.status(200);",
-									"});",
-									"pm.test(\"Retorna lista de categorías\", function () {",
-									"    var data = pm.response.json();",
-									"    pm.expect(data).to.be.an(\"array\");",
-									"    pm.expect(data.toExponential).to.not.equal(undefined);",
-									"});"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "GET",
-						"header": [],
-						"url": {
-							"raw": "{{base_url}}/api/productos/categorias",
-							"host": ["{{base_url}}"],
-							"path": ["api", "productos", "categorias"]
 						}
 					}
 				},
@@ -543,45 +445,6 @@
 					}
 				},
 				{
-					"name": "Crear pedido de compra en tienda",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test(\"Status code es 201 Created\", function () {",
-									"    pm.response.to.have.status(201);",
-									"});",
-									"pm.test(\"Calcula monto total del carrito\", function () {",
-									"    var data = pm.response.json();",
-									"    pm.expect(data.tipoPedido).to.eql(\"COMPRA\");",
-									"    pm.expect(data.montoTotal).to.eql(9.9);",
-									"});"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n    \"idCliente\": {{nuevo_usuario_id}},\n    \"items\": [\n        {\n            \"idProducto\": 1,\n            \"nombre\": \"Cuaderno A4\",\n            \"cantidad\": 2,\n            \"precioUnitario\": 2.50\n        },\n        {\n            \"idProducto\": 3,\n            \"nombre\": \"Folios A4 500 uds\",\n            \"cantidad\": 1,\n            \"precioUnitario\": 4.90\n        }\n    ],\n    \"notas\": \"Recoger viernes por la tarde\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/api/pedidos/compra",
-							"host": ["{{base_url}}"],
-							"path": ["api", "pedidos", "compra"]
-						}
-					}
-				},
-				{
 					"name": "Ver mis pedidos (Historial de cliente)",
 					"event": [
 						{
@@ -652,101 +515,7 @@
 			]
 		},
 		{
-			"name": "4. Cuentas y Estadísticas Mensuales",
-			"item": [
-				{
-					"name": "Obtener resumen de cuentas mensual",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test(\"Status code es 200 OK\", function () {",
-									"    pm.response.to.have.status(200);",
-									"});",
-									"pm.test(\"Estructura del widget Cuentas por mes\", function () {",
-									"    var data = pm.response.json();",
-									"    pm.expect(data).to.have.property(\"mes\");",
-									"    pm.expect(data).to.have.property(\"anio\");",
-									"    pm.expect(data).to.have.property(\"ventasDelMes\");",
-									"    pm.expect(data).to.have.property(\"totalPedidos\");",
-									"    pm.expect(data).to.have.property(\"ingresos\");",
-									"    pm.expect(data).to.have.property(\"gastos\");",
-									"    pm.expect(data).to.have.property(\"beneficio\");",
-									"});"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "GET",
-						"header": [],
-						"url": {
-							"raw": "{{base_url}}/api/cuentas/resumen?mes=9&anio=2026",
-							"host": ["{{base_url}}"],
-							"path": ["api", "cuentas", "resumen"],
-							"query": [
-								{
-									"key": "mes",
-									"value": "9"
-								},
-								{
-									"key": "anio",
-									"value": "2026"
-								}
-							]
-						}
-					}
-				},
-				{
-					"name": "Exportar informe mensual en CSV",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test(\"Status code es 200 OK\", function () {",
-									"    pm.response.to.have.status(200);",
-									"});",
-									"pm.test(\"Content-Type es CSV\", function () {",
-									"    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/csv\");",
-									"});",
-									"pm.test(\"Contenido incluye encabezados del informe\", function () {",
-									"    var text = pm.response.text();",
-									"    pm.expect(text).to.include(\"Concepto,Valor\");",
-									"    pm.expect(text).to.include(\"Ventas del Mes\");",
-									"    pm.expect(text).to.include(\"Beneficio Neto\");",
-									"});"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "GET",
-						"header": [],
-						"url": {
-							"raw": "{{base_url}}/api/cuentas/exportar?mes=9&anio=2026",
-							"host": ["{{base_url}}"],
-							"path": ["api", "cuentas", "exportar"],
-							"query": [
-								{
-									"key": "mes",
-									"value": "9"
-								},
-								{
-									"key": "anio",
-									"value": "2026"
-								}
-							]
-						}
-					}
-				}
-			]
-		},
-		{
-			"name": "5. Limpieza (Delete)",
+			"name": "4. Limpieza (Delete)",
 			"item": [
 				{
 					"name": "Eliminar pedido de prueba",

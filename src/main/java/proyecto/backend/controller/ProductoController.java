@@ -2,7 +2,6 @@ package proyecto.backend.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -15,13 +14,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import proyecto.backend.dto.ActualizarStockDTO;
 import proyecto.backend.model.Producto;
+import proyecto.backend.security.Publico;
+import proyecto.backend.security.SoloAdmin;
 import proyecto.backend.service.ProductoService;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/productos")
-@CrossOrigin(originPatterns = "*")
 public class ProductoController {
 
     private final ProductoService productoService;
@@ -31,18 +31,9 @@ public class ProductoController {
     }
 
     /**
-     * Obtener listado de productos con filtros opcionales por categoría o término de búsqueda.
-     */
-    @GetMapping
-    public ResponseEntity<List<Producto>> listarProductos(
-            @RequestParam(required = false) String categoria,
-            @RequestParam(required = false) String buscar) {
-        return ResponseEntity.ok(productoService.listarProductos(categoria, buscar));
-    }
-
-    /**
      * Obtener el detalle de un producto por su ID.
      */
+    @Publico
     @GetMapping("/{id}")
     public ResponseEntity<Producto> obtenerPorId(@PathVariable Long id) {
         return productoService.obtenerPorId(id)
@@ -51,16 +42,9 @@ public class ProductoController {
     }
 
     /**
-     * Obtener todas las categorías distintas de productos.
-     */
-    @GetMapping("/categorias")
-    public ResponseEntity<List<String>> listarCategorias() {
-        return ResponseEntity.ok(productoService.listarCategorias());
-    }
-
-    /**
      * Buscar libros disponibles por título, autor o ISBN (conforme a la pantalla 'Pedir libros').
      */
+    @Publico
     @GetMapping("/buscar-libros")
     public ResponseEntity<List<Producto>> buscarLibros(@RequestParam(defaultValue = "") String termino) {
         return ResponseEntity.ok(productoService.buscarLibros(termino));
@@ -69,11 +53,10 @@ public class ProductoController {
     /**
      * Crear un nuevo producto en el catálogo / inventario (Panel de administración).
      */
+    @SoloAdmin
     @PostMapping
     public ResponseEntity<Producto> crearProducto(@RequestBody Producto producto) {
-        if (producto.getNombre() == null || producto.getPrecio() == null) {
-            return ResponseEntity.badRequest().build();
-        }
+        producto.setIdProducto(null);
         Producto guardado = productoService.crearProducto(producto);
         return ResponseEntity.status(HttpStatus.CREATED).body(guardado);
     }
@@ -81,6 +64,7 @@ public class ProductoController {
     /**
      * Actualizar los datos de un producto existente.
      */
+    @SoloAdmin
     @PutMapping("/{id}")
     public ResponseEntity<Producto> actualizarProducto(@PathVariable Long id, @RequestBody Producto datos) {
         return productoService.actualizarProducto(id, datos)
@@ -91,6 +75,7 @@ public class ProductoController {
     /**
      * Actualizar únicamente el stock de un producto (control de inventario).
      */
+    @SoloAdmin
     @PatchMapping("/{id}/stock")
     public ResponseEntity<Producto> actualizarStock(@PathVariable Long id, @RequestBody ActualizarStockDTO dto) {
         return productoService.actualizarStock(id, dto)
@@ -101,6 +86,7 @@ public class ProductoController {
     /**
      * Eliminar un producto del catálogo.
      */
+    @SoloAdmin
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminarProducto(@PathVariable Long id) {
         if (!productoService.eliminarProducto(id)) {

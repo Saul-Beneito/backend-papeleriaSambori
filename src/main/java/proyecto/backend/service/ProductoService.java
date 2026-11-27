@@ -19,24 +19,8 @@ public class ProductoService {
     }
 
     @Transactional(readOnly = true)
-    public List<Producto> listarProductos(String categoria, String buscar) {
-        if (buscar != null && !buscar.isBlank()) {
-            return productoRepository.findByNombreContainingIgnoreCaseOrDescripcionContainingIgnoreCase(buscar, buscar);
-        }
-        if (categoria != null && !categoria.isBlank()) {
-            return productoRepository.findByCategoriaIgnoreCase(categoria);
-        }
-        return productoRepository.findAll();
-    }
-
-    @Transactional(readOnly = true)
     public Optional<Producto> obtenerPorId(Long id) {
         return productoRepository.findById(id);
-    }
-
-    @Transactional(readOnly = true)
-    public List<String> listarCategorias() {
-        return productoRepository.findDistinctCategorias();
     }
 
     @Transactional(readOnly = true)
@@ -49,6 +33,11 @@ public class ProductoService {
 
     @Transactional
     public Producto crearProducto(Producto producto) {
+        Validacion.nombre(producto.getNombre());
+        Validacion.precio(producto.getPrecio());
+        if (producto.getCategoria() == null || producto.getCategoria().isBlank()) {
+            producto.setCategoria("Libros");
+        }
         if (producto.getStock() == null) {
             producto.setStock(0);
         }
@@ -63,9 +52,15 @@ public class ProductoService {
         }
 
         Producto producto = existenteOpt.get();
-        if (datos.getNombre() != null) producto.setNombre(datos.getNombre());
+        if (datos.getNombre() != null) {
+            Validacion.nombre(datos.getNombre());
+            producto.setNombre(datos.getNombre());
+        }
         if (datos.getDescripcion() != null) producto.setDescripcion(datos.getDescripcion());
-        if (datos.getPrecio() != null) producto.setPrecio(datos.getPrecio());
+        if (datos.getPrecio() != null) {
+            Validacion.precio(datos.getPrecio());
+            producto.setPrecio(datos.getPrecio());
+        }
         if (datos.getStock() != null) producto.setStock(datos.getStock());
         if (datos.getCategoria() != null) producto.setCategoria(datos.getCategoria());
         if (datos.getAutor() != null) producto.setAutor(datos.getAutor());
@@ -82,11 +77,11 @@ public class ProductoService {
         }
 
         Producto producto = existenteOpt.get();
-        if (dto.getNuevoStock() != null) {
-            producto.setStock(Math.max(0, dto.getNuevoStock()));
-        } else if (dto.getDelta() != null) {
+        if (dto.nuevoStock() != null) {
+            producto.setStock(Math.max(0, dto.nuevoStock()));
+        } else if (dto.delta() != null) {
             int actual = producto.getStock() != null ? producto.getStock() : 0;
-            producto.setStock(Math.max(0, actual + dto.getDelta()));
+            producto.setStock(Math.max(0, actual + dto.delta()));
         }
 
         return Optional.of(productoRepository.save(producto));
