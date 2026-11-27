@@ -21,6 +21,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import jakarta.servlet.http.HttpServletRequest;
 import proyecto.backend.dto.ActualizarUsuarioDTO;
 import proyecto.backend.dto.LoginDTO;
@@ -37,6 +40,8 @@ import proyecto.backend.service.Validacion;
 @RestController
 @RequestMapping("/api/usuarios")
 public class UsuarioController {
+
+    private static final Logger log = LoggerFactory.getLogger(UsuarioController.class);
 
     private final UsuarioService usuarioService;
     private final SesionService sesionService;
@@ -125,6 +130,8 @@ public class UsuarioController {
             // Dos registros con el mismo email a la vez: el otro ha llegado antes.
             return ResponseEntity.status(HttpStatus.CONFLICT).body("El email ya se encuentra registrado");
         } catch (MailException exception) {
+            // El motivo (contraseña de Gmail no aceptada, red bloqueada...) solo se ve aquí, en la consola.
+            log.error("No se pudo enviar el correo de verificación: {}", motivo(exception));
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body("No se pudo enviar el correo de verificación. Comprueba la configuración SMTP.");
         }
@@ -156,6 +163,8 @@ public class UsuarioController {
                     : ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                             .body("Espera unos minutos antes de pedir otro código.");
         } catch (MailException exception) {
+            // El motivo (contraseña de Gmail no aceptada, red bloqueada...) solo se ve aquí, en la consola.
+            log.error("No se pudo enviar el correo de verificación: {}", motivo(exception));
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body("No se pudo enviar el correo de verificación.");
         }
@@ -261,6 +270,15 @@ public class UsuarioController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.noContent().build();
+    }
+
+    /** Mensaje del error de correo y de su causa: suele ser la respuesta de Gmail. */
+    private static String motivo(Throwable error) {
+        StringBuilder texto = new StringBuilder(String.valueOf(error.getMessage()));
+        for (Throwable causa = error.getCause(); causa != null && causa != causa.getCause(); causa = causa.getCause()) {
+            texto.append(" | ").append(causa.getMessage());
+        }
+        return texto.toString();
     }
 
     private static ResponseEntity<Object> demasiadosIntentos() {
