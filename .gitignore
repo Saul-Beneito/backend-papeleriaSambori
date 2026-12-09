@@ -39,3 +39,6 @@ build/
 
 ### Archivos subidos por los clientes (datos personales: nunca al repositorio) ###
 uploads/
+
+### Catálogo de libros (archivo grande, se importa a la base de datos) ###
+datos/

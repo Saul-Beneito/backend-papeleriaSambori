@@ -32,7 +32,8 @@ class PrecioFotocopiasTests {
     private final ArchivoPedidoService archivos = mock(ArchivoPedidoService.class);
     private final JsonMapper json = JsonMapper.builder().build();
     private final PedidoService servicio = new PedidoService(pedidos, mock(ProductoRepository.class), archivos,
-            new TarifaImpresion(), new PaginasDocumento(), json, mock(ApplicationEventPublisher.class));
+            new TarifaImpresion(), new PaginasDocumento(), json, mock(ApplicationEventPublisher.class),
+            mock(CatalogoService.class));
 
     @BeforeEach
     void guardarDevuelveElPedido() {

@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import proyecto.backend.dto.SolicitudFotocopiaDTO;
 import proyecto.backend.dto.SolicitudFotografiaDTO;
 import proyecto.backend.dto.SolicitudLibroDTO;
+import proyecto.backend.model.LibroCatalogo;
 import proyecto.backend.model.Pedido;
 import proyecto.backend.model.Producto;
 import proyecto.backend.repository.PedidoRepository;
@@ -50,10 +51,12 @@ public class PedidoService {
     private final PaginasDocumento paginas;
     private final JsonMapper jsonMapper;
     private final ApplicationEventPublisher eventos;
+    private final CatalogoService catalogo;
 
     public PedidoService(PedidoRepository pedidoRepository, ProductoRepository productoRepository,
             ArchivoPedidoService archivos, TarifaImpresion tarifas, PaginasDocumento paginas, JsonMapper jsonMapper,
-            ApplicationEventPublisher eventos) {
+            ApplicationEventPublisher eventos, CatalogoService catalogo) {
+        this.catalogo = catalogo;
         this.eventos = eventos;
         this.pedidoRepository = pedidoRepository;
         this.productoRepository = productoRepository;
@@ -205,8 +208,8 @@ public class PedidoService {
     }
 
     /**
-     * Encargo de libro. Si es del catálogo se usan sus datos y su precio; si es un encargo libre
-     * queda a 0 € hasta que la tienda lo presupueste.
+     * Encargo de libro. Si es de los libros de la tienda (idProducto) o del catálogo de la distribuidora
+     * (ISBN) se usan sus datos y su precio; si es un encargo libre queda a 0 € hasta que la tienda lo presupueste.
      */
     @Transactional
     public Pedido pedirLibro(Long idCliente, SolicitudLibroDTO solicitud) {
@@ -222,6 +225,16 @@ public class PedidoService {
             autor = libro.getAutor();
             isbn = libro.getIsbn();
             precio = libro.getPrecio() != null ? libro.getPrecio() : 0.0;
+        } else {
+            Optional<LibroCatalogo> delCatalogo = catalogo.porIsbn(isbn);
+            if (delCatalogo.isPresent()) {
+                titulo = delCatalogo.get().getTitulo();
+                isbn = delCatalogo.get().getIsbn();
+                precio = delCatalogo.get().getPrecio();
+            }
+        }
+        if (titulo == null || titulo.isBlank()) {
+            throw new IllegalArgumentException("Indica el título del libro.");
         }
 
         Map<String, Object> detalles = detalles(
