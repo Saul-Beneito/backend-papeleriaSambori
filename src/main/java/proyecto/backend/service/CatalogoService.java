@@ -150,7 +150,9 @@ public class CatalogoService {
             return List.of();
         }
         return List.of(texto.trim().split("\\s+")).stream()
-                .filter(palabra -> palabra.length() >= 2)
+                // Las palabras de 1 o 2 letras («el», «de») no pueden usar el índice y obligarían a recorrer
+                // los millones de títulos: se ignoran.
+                .filter(palabra -> palabra.length() >= 3)
                 .map(palabra -> palabra.length() > 60 ? palabra.substring(0, 60) : palabra)
                 .limit(MAX_PALABRAS)
                 .toList();

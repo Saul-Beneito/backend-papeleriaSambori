@@ -105,7 +105,12 @@ public class UsuarioController {
      */
     @Publico
     @PostMapping
-    public ResponseEntity<Object> registrarUsuario(@RequestBody Usuario usuario) {
+    public ResponseEntity<Object> registrarUsuario(@RequestBody Usuario usuario, HttpServletRequest request) {
+        // Cada registro envía un correo desde la cuenta de la tienda: como mucho 5 cada 15 minutos por conexión,
+        // para que nadie pueda usarla para mandar correos en masa.
+        if (!limitador.intentar("registro", ipCliente.de(request))) {
+            return demasiadosIntentos();
+        }
         if (usuario.getEmail() == null || usuario.getEmail().isBlank() ||
             usuario.getPassword() == null || usuario.getPassword().isBlank() ||
             usuario.getNombre() == null || usuario.getNombre().isBlank()) {
