@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Semaphore;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -40,6 +41,8 @@ public class AutoresService {
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
     private final String claveGoogle;
+    /** Como mucho dos búsquedas de autores a la vez: si alguien pide muchas páginas seguidas, el resto se busca otro día. */
+    private final Semaphore turnos = new Semaphore(2);
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(ESPERA)
             .followRedirects(HttpClient.Redirect.NORMAL).build();
 
@@ -52,9 +55,17 @@ public class AutoresService {
     /** Pone el autor a los libros que aún no lo tienen buscado. */
     public void completar(List<LibroCatalogo> libros) {
         List<LibroCatalogo> pendientes = libros.stream().filter(libro -> libro.getAutor() == null).toList();
-        if (pendientes.isEmpty()) {
+        if (pendientes.isEmpty() || !turnos.tryAcquire()) {
             return;
         }
+        try {
+            buscar(pendientes);
+        } finally {
+            turnos.release();
+        }
+    }
+
+    private void buscar(List<LibroCatalogo> pendientes) {
         Map<String, String> encontrados = openLibrary(pendientes.stream().map(LibroCatalogo::getIsbn).toList());
         if (encontrados == null) {
             return; // sin respuesta: se intentará en la próxima visita
