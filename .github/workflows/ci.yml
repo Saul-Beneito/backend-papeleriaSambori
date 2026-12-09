@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    name: Compilación y pruebas
+    runs-on: ubuntu-latest
+    services:
+      # Base de datos desechable: se crea para este job y se borra al terminar.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: papeleriasamboridb
+          POSTGRES_USER: tienda
+          POSTGRES_PASSWORD: solo-para-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tienda"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/papeleriasamboridb
+      DB_USERNAME: tienda
+      DB_PASSWORD: solo-para-ci
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Compilar y ejecutar las pruebas
+        run: ./mvnw --batch-mode verify
+
+  docker:
+    name: Imagen Docker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Construir la imagen que se despliega en Cloud Run
+        run: docker build --tag sambori-backend:ci .
