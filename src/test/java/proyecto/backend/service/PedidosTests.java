@@ -39,7 +39,8 @@ class PedidosTests {
     private final ArchivoPedidoService archivos = mock(ArchivoPedidoService.class);
     private final ApplicationEventPublisher eventos = mock(ApplicationEventPublisher.class);
     private final PedidoService servicio = new PedidoService(pedidos, mock(ProductoRepository.class), archivos,
-            new TarifaImpresion(), new PaginasDocumento(), JsonMapper.builder().build(), eventos);
+            new TarifaImpresion(), new PaginasDocumento(), JsonMapper.builder().build(), eventos,
+            mock(CatalogoService.class));
     private final Pedido pedido = new Pedido(3L, "FOTOGRAFIAS", "{}", 1.5, "PENDIENTE", null);
 
     @BeforeEach
