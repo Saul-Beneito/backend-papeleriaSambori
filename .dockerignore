@@ -1,0 +1,10 @@
+# No se meten en la imagen: compilados, claves, archivos de clientes ni el catálogo (700 MB).
+target/
+.env
+.env.*
+uploads/
+datos/
+.git/
+.idea/
+.vscode/
+*.log

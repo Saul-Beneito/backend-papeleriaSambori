@@ -30,6 +30,7 @@ import proyecto.backend.dto.LoginDTO;
 import proyecto.backend.dto.VerificarEmailDTO;
 import proyecto.backend.model.Usuario;
 import proyecto.backend.security.AuthInterceptor;
+import proyecto.backend.security.IpCliente;
 import proyecto.backend.security.LimitadorIntentos;
 import proyecto.backend.security.Publico;
 import proyecto.backend.security.SoloAdmin;
@@ -46,9 +47,12 @@ public class UsuarioController {
     private final UsuarioService usuarioService;
     private final SesionService sesionService;
     private final LimitadorIntentos limitador;
+    private final IpCliente ipCliente;
 
-    public UsuarioController(UsuarioService usuarioService, SesionService sesionService, LimitadorIntentos limitador) {
+    public UsuarioController(UsuarioService usuarioService, SesionService sesionService, LimitadorIntentos limitador,
+            IpCliente ipCliente) {
         this.limitador = limitador;
+        this.ipCliente = ipCliente;
         this.usuarioService = usuarioService;
         this.sesionService = sesionService;
     }
@@ -181,12 +185,12 @@ public class UsuarioController {
             return ResponseEntity.badRequest().body("Email y contraseña requeridos");
         }
 
-        if (!limitador.intentar(loginDTO.email(), request.getRemoteAddr())) {
+        if (!limitador.intentar(loginDTO.email(), ipCliente.de(request))) {
             return demasiadosIntentos();
         }
         Optional<Usuario> identificado = usuarioService.login(loginDTO);
         if (identificado.isPresent()) {
-            limitador.acierto(loginDTO.email(), request.getRemoteAddr());
+            limitador.acierto(loginDTO.email(), ipCliente.de(request));
         }
         return identificado
                 .<ResponseEntity<Object>>map(usuario -> usuario.isEmailVerificado()
@@ -229,7 +233,7 @@ public class UsuarioController {
         String cuenta = "contrasena de " + id;
         if (pedirActual) {
             Validacion.contrasena(datos.password()); // antes de contar el intento
-            if (!limitador.intentar(cuenta, request.getRemoteAddr())) {
+            if (!limitador.intentar(cuenta, ipCliente.de(request))) {
                 return demasiadosIntentos();
             }
         }
@@ -237,7 +241,7 @@ public class UsuarioController {
         if (actualizado.isPresent() && cambiaContrasena) {
             sesionService.cerrarOtrasSesiones(id, request);
             if (pedirActual) {
-                limitador.acierto(cuenta, request.getRemoteAddr());
+                limitador.acierto(cuenta, ipCliente.de(request));
             }
         }
         return actualizado

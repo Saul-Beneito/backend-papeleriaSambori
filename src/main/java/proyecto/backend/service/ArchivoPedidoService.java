@@ -14,11 +14,13 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
  * Guarda en disco los archivos adjuntos de los pedidos, en
- * {@code uploads/pedidos/pedido-<id>-<nombre>}.
+ * {@code <UPLOADS_DIR>/pedidos/pedido-<id>-<nombre>}. En local es la carpeta {@code uploads}; en Google
+ * Cloud, un bucket de Cloud Storage montado como carpeta.
  */
 @Service
 public class ArchivoPedidoService {
@@ -26,7 +28,11 @@ public class ArchivoPedidoService {
     private static final Logger log = LoggerFactory.getLogger(ArchivoPedidoService.class);
     private static final Pattern NOMBRE_EN_DISCO = Pattern.compile("^pedido-(\\d+)-.+");
 
-    private final Path directorio = Paths.get("uploads", "pedidos").toAbsolutePath().normalize();
+    private final Path directorio;
+
+    public ArchivoPedidoService(@Value("${app.uploads.dir:uploads}") String carpeta) {
+        this.directorio = Paths.get(carpeta, "pedidos").toAbsolutePath().normalize();
+    }
 
     /** Lanza {@link IllegalArgumentException} si el archivo no tiene una de las extensiones permitidas. */
     public void validarExtension(ArchivoAdjunto archivo, Set<String> permitidas, String mensajeError) {
