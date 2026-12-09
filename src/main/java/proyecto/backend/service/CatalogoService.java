@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -25,6 +26,7 @@ public class CatalogoService {
     /** Más allá de esto se pide afinar con los filtros: contar o saltar millones de filas es lento. */
     static final int MAX_CONTADOS = 10_000;
     private static final int MAX_PALABRAS = 6;
+    private static final Pattern TRES_LETRAS_SEGUIDAS = Pattern.compile("[\\p{L}\\p{N}]{3}");
     private static final Set<String> IDIOMAS = Set.of("es", "en", "fr", "de", "it", "otro");
 
     private static final RowMapper<LibroCatalogo> FILA = (fila, numero) -> {
@@ -145,14 +147,14 @@ public class CatalogoService {
         return null;
     }
 
-    private static List<String> palabras(String texto) {
+    static List<String> palabras(String texto) {
         if (texto == null || texto.isBlank()) {
             return List.of();
         }
         return List.of(texto.trim().split("\\s+")).stream()
-                // Las palabras de 1 o 2 letras («el», «de») no pueden usar el índice y obligarían a recorrer
-                // los millones de títulos: se ignoran.
-                .filter(palabra -> palabra.length() >= 3)
+                // El índice solo sirve con 3 letras o números seguidos. Las palabras cortas («el», «de») y las
+                // de signos («...», «%%%») obligarían a recorrer los millones de títulos: se ignoran.
+                .filter(palabra -> TRES_LETRAS_SEGUIDAS.matcher(palabra).find())
                 .map(palabra -> palabra.length() > 60 ? palabra.substring(0, 60) : palabra)
                 .limit(MAX_PALABRAS)
                 .toList();

@@ -34,6 +34,13 @@ class CatalogoTests {
     }
 
     @Test
+    void laBusquedaIgnoraLasPalabrasCortasYLosSignos() {
+        assertEquals(List.of("cien", "años", "soledad"), CatalogoService.palabras("  cien años de   soledad "));
+        assertEquals(List.of(), CatalogoService.palabras("%%% ___ ... ¿¿¿ a.b.c"));
+        assertEquals(List.of("¡hola!", "1984"), CatalogoService.palabras("¡hola! 1984"));
+    }
+
+    @Test
     void elIdiomaSaleDelIsbn() {
         assertEquals("es", CatalogoService.idioma("9788420412146"));
         assertEquals("en", CatalogoService.idioma("9781664125070"));
