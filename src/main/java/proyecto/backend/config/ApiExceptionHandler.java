@@ -18,7 +18,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<String> archivoDemasiadoGrande(MaxUploadSizeExceededException exception) {
-        return ResponseEntity.status(413).body("El archivo supera el máximo de 50 MB.");
+        return ResponseEntity.status(413).body("El archivo supera el máximo de 30 MB.");
     }
 
     /** No se pudo guardar el archivo de un pedido (disco lleno, sin permisos...): el pedido no se crea. */
